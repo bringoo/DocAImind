@@ -1,129 +1,276 @@
 import streamlit as st
 import requests
+import os
 
-# -----------------------------
+# --------------------------------------------------
 # Configuration
-# -----------------------------
-BACKEND_URL = "http://127.0.0.1:8000"
+# --------------------------------------------------
+
+
+BACKEND_URL = os.getenv(
+    "BACKEND_URL",
+    "http://127.0.0.1:8000"
+)
+
+
+# --------------------------------------------------
+# Page Configuration
+# --------------------------------------------------
 
 st.set_page_config(
-    page_title="DocMind AI",
-    page_icon="📄",
+    page_title="DocAImind",
+    page_icon="📚",
     layout="wide"
 )
 
-# -----------------------------
-# Title
-# -----------------------------
-st.title("📄 DocMind AI")
-st.markdown("### Enterprise Intelligent Document Assistant")
 
-# -----------------------------
-# Sidebar
-# -----------------------------
-with st.sidebar:
+# --------------------------------------------------
+# Header
+# --------------------------------------------------
 
-    st.header("📂 Upload PDF")
+st.title("📚 DocAImind")
+st.subheader("AI-Powered Document Q&A with RAG")
 
-    uploaded_file = st.file_uploader(
-        "Choose a PDF",
-        type=["pdf"]
-    )
+st.write(
+    "Upload PDF documents and ask questions based strictly on "
+    "their content."
+)
 
-    if st.button("Upload PDF"):
 
-        if uploaded_file is None:
-            st.warning("Please choose a PDF first.")
+# --------------------------------------------------
+# PDF Upload
+# --------------------------------------------------
 
-        else:
+st.markdown("### 📄 Upload PDF")
 
-            files = {
-                "file": (
-                    uploaded_file.name,
-                    uploaded_file,
-                    "application/pdf"
-                )
-            }
+uploaded_file = st.file_uploader(
+    "Choose a PDF document",
+    type=["pdf"]
+)
 
-            with st.spinner("Uploading and processing PDF..."):
+
+if uploaded_file is not None:
+
+    st.success(f"Uploaded: {uploaded_file.name}")
+
+    if st.button("Process Document", type="primary"):
+
+        files = {
+            "file": (
+                uploaded_file.name,
+                uploaded_file.getvalue(),
+                "application/pdf"
+            )
+        }
+
+        try:
+
+            with st.spinner("Processing document..."):
 
                 response = requests.post(
                     f"{BACKEND_URL}/upload",
-                    files=files
+                    files=files,
+                    timeout=120
                 )
 
             if response.status_code == 200:
-                st.success("✅ PDF uploaded successfully!")
+
+                data = response.json()
+
+                st.success("Document processed successfully!")
+
+                st.write(
+                    f"**Pages:** {data.get('total_pages', 0)}"
+                )
+
+                st.write(
+                    f"**Chunks:** {data.get('total_chunks', 0)}"
+                )
 
             else:
-                st.error(response.text)
 
-# -----------------------------
+                st.error(
+                    f"Upload failed: {response.text}"
+                )
+
+        except requests.exceptions.ConnectionError:
+
+            st.error(
+                "Unable to connect to the backend. "
+                "Please make sure FastAPI is running on port 8000."
+            )
+
+        except requests.exceptions.Timeout:
+
+            st.error(
+                "The document processing request timed out."
+            )
+
+        except Exception as e:
+
+            st.error(
+                f"Unexpected error: {str(e)}"
+            )
+
+
+# --------------------------------------------------
 # Question Section
-# -----------------------------
+# --------------------------------------------------
 
-st.header("💬 Ask Questions")
+st.markdown("---")
+
+st.markdown("### 💬 Ask a Question")
 
 question = st.text_input(
-    "Ask anything about your uploaded PDF"
+    "Enter your question",
+    placeholder="Example: Who is the applicant?"
 )
 
-if st.button("Ask"):
 
-    if question == "":
+ask_button = st.button(
+    "🔎 Ask Question",
+    type="primary"
+)
+
+
+# --------------------------------------------------
+# Query Backend
+# --------------------------------------------------
+
+if ask_button:
+
+    if not question.strip():
+
         st.warning("Please enter a question.")
 
     else:
 
-        with st.spinner("Thinking..."):
+        try:
 
-            response = requests.post(
-                f"{BACKEND_URL}/query",
-                json={
-                    "question": question
-                }
-            )
+            with st.spinner("Searching documents..."):
 
-        if response.status_code != 200:
-
-            st.error(response.text)
-
-        else:
-
-            result = response.json()
-
-            # -----------------------------
-            # Answer
-            # -----------------------------
-
-            st.subheader("📖 Answer")
-
-            st.write(result["answer"])
-
-            # -----------------------------
-            # Citations
-            # -----------------------------
-
-            st.subheader("📚 Sources")
-
-            for citation in result["citations"]:
-
-                st.write(
-                    f"Page {citation['page']} | Chunk {citation['chunk']}"
+                response = requests.post(
+                    f"{BACKEND_URL}/query",
+                    json={
+                        "question": question
+                    },
+                    timeout=120
                 )
 
-            # -----------------------------
-            # Retrieved Context
-            # -----------------------------
+            if response.status_code == 200:
 
-            if "retrieved_chunks" in result:
+                data = response.json()
 
-                st.subheader("🔍 Retrieved Context")
+                answer = data.get(
+                    "answer",
+                    "Information not found in the provided document."
+                )
 
-                for chunk in result["retrieved_chunks"]:
+                citations = data.get(
+                    "citations",
+                    []
+                )
 
-                    with st.expander(
-                        f"Page {chunk['page']} | Chunk {chunk['chunk']}"
-                    ):
+                # --------------------------------------------------
+                # Answer
+                # --------------------------------------------------
 
-                        st.write(chunk["text"])
+                st.markdown("---")
+                st.markdown("## 🤖 Answer")
+
+                st.write(answer)
+
+                # --------------------------------------------------
+                # Sources
+                # --------------------------------------------------
+
+                st.markdown("## 📚 Sources")
+
+                if citations:
+
+                    unique_citations = []
+                    seen = set()
+
+                    for citation in citations:
+
+                        source = citation.get(
+                            "source",
+                            "Unknown"
+                        )
+
+                        page = citation.get(
+                            "page",
+                            "Unknown"
+                        )
+
+                        chunk = citation.get(
+                            "chunk",
+                            "Unknown"
+                        )
+
+                        citation_id = (
+                            source,
+                            page,
+                            chunk
+                        )
+
+                        if citation_id not in seen:
+
+                            seen.add(citation_id)
+
+                            unique_citations.append(
+                                citation
+                            )
+
+                    for citation in unique_citations:
+
+                        source = citation.get(
+                            "source",
+                            "Unknown"
+                        )
+
+                        page = citation.get(
+                            "page",
+                            "Unknown"
+                        )
+
+                        chunk = citation.get(
+                            "chunk",
+                            "Unknown"
+                        )
+
+                        st.markdown(
+                            f"📄 **{source}**  \n"
+                            f"Page {page} • Chunk {chunk}"
+                        )
+
+                else:
+
+                    st.info(
+                        "No relevant sources found."
+                    )
+
+            else:
+
+                st.error(
+                    f"Query failed: {response.text}"
+                )
+
+        except requests.exceptions.ConnectionError:
+
+            st.error(
+                "Unable to connect to the backend. "
+                "Please make sure FastAPI is running on port 8000."
+            )
+
+        except requests.exceptions.Timeout:
+
+            st.error(
+                "The query request timed out."
+            )
+
+        except Exception as e:
+
+            st.error(
+                f"Unexpected error: {str(e)}"
+            )
