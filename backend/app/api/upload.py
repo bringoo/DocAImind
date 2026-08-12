@@ -1,4 +1,5 @@
 from fastapi import APIRouter, UploadFile, File, HTTPException
+
 import shutil
 from pathlib import Path
 import tempfile
@@ -19,20 +20,33 @@ vector_store_service = VectorStoreService()
 
 
 @router.post("/upload")
-async def upload_pdf(file: UploadFile = File(...)):
+async def upload_pdf(
+    file: UploadFile = File(...)
+):
+
+    # --------------------------------------------------
+    # Validate PDF
+    # --------------------------------------------------
 
     if not file.filename.lower().endswith(".pdf"):
+
         raise HTTPException(
             status_code=400,
             detail="Only PDF files are supported."
         )
+
+    # --------------------------------------------------
+    # Save temporary PDF
+    # --------------------------------------------------
 
     with tempfile.NamedTemporaryFile(
         delete=False,
         suffix=".pdf"
     ) as temp_file:
 
-        temp_path = Path(temp_file.name)
+        temp_path = Path(
+            temp_file.name
+        )
 
         shutil.copyfileobj(
             file.file,
@@ -41,27 +55,40 @@ async def upload_pdf(file: UploadFile = File(...)):
 
     try:
 
+        # --------------------------------------------------
         # Extract PDF text
+        # --------------------------------------------------
+
         extracted_pages = PDFService.extract_content(
             temp_path
         )
 
+        # --------------------------------------------------
         # Create chunks
+        # --------------------------------------------------
+
         chunks = chunker.create_chunks(
             pages=extracted_pages,
             source_file=file.filename
         )
 
-        # Add chunks to existing vector store
-        vector_store_service.add_documents(
-            documents=chunks
+        # --------------------------------------------------
+        # Create / update FAISS vector database
+        # --------------------------------------------------
+
+        vector_store_service.create_vector_store(
+            chunks
         )
+
+        # --------------------------------------------------
+        # Response
+        # --------------------------------------------------
 
         return {
             "filename": file.filename,
             "total_pages": len(extracted_pages),
             "total_chunks": len(chunks),
-            "message": "PDF added to knowledge base successfully."
+            "message": "PDF processed and vector database created successfully."
         }
 
     except Exception as e:
@@ -74,4 +101,5 @@ async def upload_pdf(file: UploadFile = File(...)):
     finally:
 
         if temp_path.exists():
+
             temp_path.unlink()
