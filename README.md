@@ -1,246 +1,240 @@
-# DocAImind
+# 📚 DocAImind — Intelligent Document Q&A System
 
-## AI-Powered Document Intelligence & RAG System
+> An end-to-end Retrieval-Augmented Generation (RAG) application for asking grounded questions about PDF documents using semantic search, FAISS, and OpenAI.
 
-DocAImind is an AI-powered document intelligence application that allows users to upload PDF documents and ask questions about their content using natural language.
+## 🚀 Live Application
 
-The application uses Retrieval-Augmented Generation (RAG) to retrieve relevant information from uploaded documents before generating an answer with an LLM.
+**Live Demo:**  
+https://docaimind.streamlit.app/
+
+**Backend API:**  
+https://docaimind.onrender.com
+
+**GitHub Repository:**  
+https://github.com/bringoo/DocAImind
 
 ---
 
-## 🚀 Features
+## 📌 Overview
 
-- 📄 Upload PDF documents
-- 📚 Support multiple PDF documents
-- 🔍 Extract text from PDFs
-- ✂️ Intelligent document chunking
-- 🧠 Generate semantic embeddings
-- 🗄️ Store embeddings using FAISS
-- 🔎 Semantic similarity search
-- 🤖 LLM-powered question answering
-- 📑 Source and page-aware retrieval
+DocAImind is an Intelligent Document Question-Answering system built using Retrieval-Augmented Generation (RAG).
+
+The application allows users to upload PDF documents and ask natural-language questions about their content.
+
+Instead of allowing the LLM to answer from its general knowledge, DocAImind retrieves relevant document chunks from a FAISS vector database and provides those chunks as context to the LLM.
+
+The system is designed to reduce hallucinations by restricting generated answers to information available in the uploaded documents.
+
+---
+
+## ✨ Key Features
+
+- 📄 PDF document upload
+- 📑 Multi-page PDF processing
+- ✂️ Recursive text chunking
+- 🧠 Dense semantic embeddings
+- 🔎 FAISS vector similarity search
+- 🎯 Retrieval relevance filtering
+- 🤖 OpenAI LLM-powered answers
+- 🛡️ Grounded responses to reduce hallucinations
+- 📚 Page and chunk-level citations
+- 🔍 Retrieved context inspection
+- 📂 Collapsible retrieved-context sections
+- 🌐 Publicly deployed application
 - ⚡ FastAPI backend
 - 🎨 Streamlit frontend
 
 ---
 
-## 🏗️ Architecture
+# 🏗️ System Architecture
 
 ```text
-                    User
-                      │
-                      ▼
-             ┌─────────────────┐
-             │    Streamlit    │
-             │    Frontend     │
-             └────────┬────────┘
-                      │
-                      ▼
-             ┌─────────────────┐
-             │     FastAPI     │
-             │     Backend     │
-             └────────┬────────┘
-                      │
-                      ▼
-             ┌─────────────────┐
-             │  PDF Extraction │
-             └────────┬────────┘
-                      │
-                      ▼
-             ┌─────────────────┐
-             │     Chunking    │
-             └────────┬────────┘
-                      │
-                      ▼
-             ┌─────────────────┐
-             │    Embeddings   │
-             └────────┬────────┘
-                      │
-                      ▼
-             ┌─────────────────┐
-             │  FAISS Vector   │
-             │    Database     │
-             └────────┬────────┘
-                      │
-                      ▼
-             ┌─────────────────┐
-             │    Retrieval    │
-             └────────┬────────┘
-                      │
-                      ▼
-             ┌─────────────────┐
-             │       LLM       │
-             └────────┬────────┘
-                      │
-                      ▼
-             ┌─────────────────┐
-             │ Answer + Sources│
-             └─────────────────┘
-🔄 RAG Workflow
-1. Upload
+                    ┌─────────────────────┐
+                    │      User           │
+                    └──────────┬──────────┘
+                               │
+                               ▼
+                    ┌─────────────────────┐
+                    │ Streamlit Frontend  │
+                    │   PDF Upload / Q&A   │
+                    └──────────┬──────────┘
+                               │
+                               │ HTTP
+                               ▼
+                    ┌─────────────────────┐
+                    │   FastAPI Backend   │
+                    └──────────┬──────────┘
+                               │
+                 ┌─────────────┴─────────────┐
+                 │                           │
+                 ▼                           ▼
+        ┌─────────────────┐        ┌─────────────────┐
+        │ PDF Processing  │        │ User Question   │
+        └────────┬────────┘        └────────┬────────┘
+                 │                          │
+                 ▼                          ▼
+        ┌─────────────────┐        ┌─────────────────┐
+        │ Text Chunking   │        │ FAISS Retrieval │
+        └────────┬────────┘        └────────┬────────┘
+                 │                          │
+                 ▼                          ▼
+        ┌─────────────────┐        ┌─────────────────┐
+        │    Embeddings   │        │ Relevant Chunks │
+        └────────┬────────┘        └────────┬────────┘
+                 │                          │
+                 ▼                          │
+        ┌─────────────────┐                 │
+        │ FAISS Vector DB │◄────────────────┘
+        └─────────────────┘
+                                           │
+                                           ▼
+                                ┌─────────────────────┐
+                                │   Grounded Prompt   │
+                                └──────────┬──────────┘
+                                           │
+                                           ▼
+                                ┌─────────────────────┐
+                                │     OpenAI LLM      │
+                                └──────────┬──────────┘
+                                           │
+                                           ▼
+                                ┌─────────────────────┐
+                                │ Answer + Citations  │
+                                └─────────────────────┘
 
-The user uploads one or more PDF documents through the Streamlit interface.
+🔄 RAG Pipeline
+1. PDF Ingestion
 
-2. PDF Extraction
+The user uploads a PDF through the Streamlit interface.
 
-The FastAPI backend extracts text from the PDF while preserving page information.
+The FastAPI backend receives the file and extracts its text page by page.
 
-3. Chunking
+Each page retains its page number so that citations can later be generated.
 
-The extracted text is divided into smaller overlapping chunks.
+2. Text Chunking
 
-Each chunk contains metadata including:
+Extracted text is divided into smaller overlapping chunks using LangChain's RecursiveCharacterTextSplitter.
 
-Source filename
-Page number
-Chunk number
-4. Embeddings
+Current configuration:
 
-Each chunk is converted into a semantic vector representation using an embedding model.
+chunk_size = 800
+chunk_overlap = 100
 
-5. Vector Database
+The overlap helps preserve context when important information occurs across chunk boundaries.
 
-The embeddings are stored in a FAISS vector database.
+Each chunk stores metadata:
 
-New documents can be added to the existing vector database.
+source
+page
+chunk
 
-6. Retrieval
+Example:
 
-When the user asks a question, the system performs semantic similarity search and retrieves the most relevant document chunks.
+Source: Cover Letter.pdf
+Page: 1
+Chunk: 3
+3. Embeddings
 
-7. Generation
+Each chunk is converted into a dense vector representation using the configured embedding model.
 
-The retrieved context is provided to the LLM, which generates an answer based on the available document information.
+These embeddings capture the semantic meaning of the document content.
 
-8. Sources
+4. Vector Database
 
-The application provides source information such as the document name and page number for retrieved content.
+DocAImind uses FAISS as the vector database.
 
-📂 Project Structure
+The generated embeddings are indexed so that user questions can be compared against document chunks using semantic similarity.
+
+5. Retrieval
+
+When the user asks a question:
+
+Who is the applicant?
+
+the question is converted into an embedding and compared against the stored document embeddings.
+
+The system retrieves the most relevant chunks.
+
+A relevance threshold is applied to prevent unrelated chunks from being passed to the LLM.
+
+6. Grounded Generation
+
+The retrieved chunks are inserted into a controlled prompt.
+
+The LLM is instructed to answer only from the supplied document context.
+
+If the required information cannot be found, the system returns:
+
+Information not found in the provided document.
+
+This reduces the possibility of unsupported LLM answers.
+
+7. Citations
+
+Every generated response is associated with the retrieved document metadata.
+
+Example:
+
+[Page 1, Chunk 3]
+
+The frontend also displays the source document and provides an expandable view of the retrieved context.
+
+🛡️ Hallucination Prevention
+
+A key design goal of DocAImind is grounded generation.
+
+The system uses several safeguards:
+
+Semantic retrieval
+Retrieval relevance filtering
+Strict system prompting
+Document-only context
+Explicit fallback for unavailable information
+Page/chunk citations
+
+🧩 Project Structure
 DocAImind/
 │
 ├── backend/
+│   │
 │   ├── app/
 │   │   ├── api/
+│   │   │   ├── health.py
+│   │   │   ├── query.py
+│   │   │   └── upload.py
+│   │   │
+│   │   ├── core/
+│   │   │   ├── config.py
+│   │   │   └── prompts.py
+│   │   │
 │   │   ├── services/
+│   │   │   ├── chunking_service.py
+│   │   │   ├── embedding_Service.py
+│   │   │   ├── pdf_Services.py
+│   │   │   ├── rag_service.py
+│   │   │   ├── retrieval_service.py
+│   │   │   └── vector_Store.py
+│   │   │
 │   │   └── main.py
 │   │
 │   ├── requirements.txt
-│   └── ...
+│   ├── retrevial_test.py
+│   └── test_embedding.py
 │
 ├── frontend/
 │   ├── app.py
-│   └── ...
+│   └── requirements.txt
 │
 ├── .gitignore
-├── README.md
-└── .env.example
-🛠️ Technologies
-Python
-FastAPI
-Streamlit
-LangChain
-FAISS
-OpenAI Embeddings
-Large Language Models
-PyPDF
-Uvicorn
-⚙️ Installation
-1. Clone the repository
-git clone https://github.com/bringoo/DocAImind.git
-cd DocAImind
-2. Create a virtual environment
+├── render.yaml
+└── README.md
 
-For Windows:
-
-python -m venv venv
-
-Activate it:
-
-venv\Scripts\activate
-3. Install dependencies
-pip install -r backend/requirements.txt
-🔑 Environment Variables
-
-Create a .env file and add your API key:
-
-OPENAI_API_KEY=your_api_key_here
-
-Never commit your .env file or expose your API key publicly.
-
-▶️ Running the Application
-Start the Backend
-
-Open a terminal:
-
-cd backend
-venv\Scripts\activate
-uvicorn app.main:app --reload
-
-The backend runs at:
-
-http://127.0.0.1:8000
-Start the Frontend
-
-Open another terminal:
-
-cd frontend
-streamlit run app.py
-
-The Streamlit application runs at:
-
-http://localhost:8501
-💬 Example Questions
-
-After uploading documents, users can ask questions such as:
-
-What is the applicant's name?
-
-What is the applicant's educational background?
-
-What teaching experience does the applicant have?
-
-What technical skills are mentioned?
-
-What is the main topic of the research paper?
-
-The system retrieves relevant document content before generating the answer.
-
-🔐 Security
-
-The following files and directories should never be committed to GitHub:
-
-.env
-venv/
-vector_db/
-uploaded_files/
-*.faiss
-*.pkl
-
-Uploaded documents and API credentials should remain local.
-
-🚧 Current Limitations
-Vector database is currently stored locally.
-Uploaded documents are stored locally.
-No authentication system yet.
-No document deletion interface yet.
-No conversation memory yet.
-Retrieval currently uses similarity search.
-🔮 Future Improvements
-Document management
-Delete individual documents
-Conversation history
-Retrieval reranking
-Hybrid search
-Authentication
-Cloud vector database
-Docker deployment
-Production deployment
-Retrieval evaluation and monitoring
-👩‍💻 Author
+👤 Author
 
 Nageen Naeem
 
-AI / ML Engineer
+AI / ML Engineer | Generative AI | RAG | LLM Applications
 
-DocAImind was developed as a practical implementation of Retrieval-Augmented Generation and AI-powered document intelligence.
+GitHub:
+
+https://github.com/bringoo
