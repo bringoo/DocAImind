@@ -216,3 +216,20 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# DocAImind
+vector_db/
+uploaded_files/
+uploads/
+
+# Environment variables
+.env
+.env.*
+
+# Local FAISS files
+*.faiss
+*.pkl
+
+# IDE
+.vscode/
+.idea/
